@@ -57,6 +57,26 @@ Order matters — see [phase5-spec.md](phase5-spec.md#the-first-deploy-by-hand)
 for the full sequence and why. In short: DNS record (grey cloud) → image tag
 → `docker compose up -d` and confirm healthy → Caddy block + reload → verify.
 
+[first-deploy.sh](first-deploy.sh) walks all nine stages interactively and
+checks each one before moving on, including the two that are easy to get
+wrong and silent when you do: that the DNS record resolves **unproxied**, and
+that `http://` **times out** rather than redirecting. It confirms before
+every write to the droplet, backs the Caddyfile up before appending to it,
+and fills the compose placeholders in a local temp file rather than editing
+anything in place.
+
+Overridable for a different host or a rebuild:
+
+```
+HOSTNAME_FQDN=kosync.example.org DROPLET_IP=203.0.113.10 \
+  IMAGE_TAG=v2.1.0 ./docs/deploy/first-deploy.sh
+```
+
+Captured values, including the seeded admin password, go to
+`~/.kosync-first-deploy.env` at mode 600 — deliberately outside the working
+tree, since a `.env` beside the code is one `git add -A` away from being
+published.
+
 **Nothing here is verified until that first deploy runs.** `docker compose
 config` validating and a reviewer being able to follow this file are as far
 as a repo change can go.
