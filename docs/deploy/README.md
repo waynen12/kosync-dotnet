@@ -45,11 +45,44 @@ kosync.notrauto.org {
 Apply it without restarting anything:
 
 ```
-docker exec caddy caddy reload
+docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
 Graceful — no downtime for n8n or ai-hub, because the Caddyfile is
 bind-mounted into the `caddy` container rather than baked into its image.
+
+**`/etc/caddy/Caddyfile`, not `/opt/n8n/Caddyfile`.** The bind mount is
+`./Caddyfile:/etc/caddy/Caddyfile`, so the host path does not exist inside
+the container and naming it makes the reload fail. Bare `caddy reload` fails
+too: the official image's `WORKDIR` is `/srv`, which holds no Caddyfile.
+Both of those were shipped here and both cost a failed deploy — see
+[the Caddy reload trap](#the-caddy-reload-trap) below.
+
+Then confirm the hostname is in the config Caddy is *running*, which is a
+different thing from the file on disk:
+
+```
+docker exec caddy curl -sf localhost:2019/config/ | grep kosync.notrauto.org
+```
+
+## The Caddy reload trap
+
+If the hostname is in the Caddyfile but **not** in the running config, the
+symptom from outside looks exactly like a broken certificate: the TLS
+handshake aborts with `tlsv1 alert internal error` and `no peer certificate
+available`. It is not a certificate problem. Caddy aborts the handshake for
+any SNI it does not serve, so an unrouted hostname and a hostname that was
+never configured are indistinguishable from a client.
+
+How to tell them apart in one command — compare against a hostname you know
+is not configured:
+
+```
+echo | openssl s_client -connect <ip>:443 -servername nosuchhost.yourdomain 2>&1 | grep -i "peer certificate"
+```
+
+If your hostname and that nonsense one behave the same, the problem is
+routing, not ACME. Reload with the correct config path above.
 
 ## First deploy order
 

@@ -196,6 +196,11 @@ HOSTNAME_FQDN="${HOSTNAME_FQDN:-kosync.notrauto.org}"
 DROPLET_IP="${DROPLET_IP:-104.248.168.202}"
 IMAGE_TAG="${IMAGE_TAG:-v2.0.0}"
 CADDYFILE="${CADDYFILE:-/opt/n8n/Caddyfile}"
+# Where the same file appears INSIDE the caddy container. It is bind-mounted
+# (./Caddyfile:/etc/caddy/Caddyfile), and the official image's CMD is
+# `caddy run --config /etc/caddy/Caddyfile` with WORKDIR /srv. So any
+# `docker exec caddy caddy ...` must name this path, never the host one.
+CADDYFILE_IN_CONTAINER="${CADDYFILE_IN_CONTAINER:-/etc/caddy/Caddyfile}"
 KOSYNC_DIR="${KOSYNC_DIR:-/opt/kosync}"
 
 TOTAL_STAGES=9
@@ -404,27 +409,53 @@ stage "Route it: Caddy block and graceful reload"
 say "Three lines appended to $CADDYFILE, which already routes hub.notrauto.org"
 say "and is therefore the box's shared edge config, not n8n's private one."
 printf '\n'
+# Appending and reloading are checked separately, on purpose. An earlier
+# version skipped both when the hostname was already in the file, so a run
+# whose reload had failed could never repair itself: the block sat on disk,
+# Caddy had never loaded it, and a second run reported nothing wrong.
 if ssh "$SSH_TARGET" "grep -q '$HOSTNAME_FQDN' $CADDYFILE" 2>/dev/null; then
-  note "A block for $HOSTNAME_FQDN is already present. Skipping the edit."
+  note "A block for $HOSTNAME_FQDN is already in $CADDYFILE — not appending again."
 else
   say "Backing up the Caddyfile first, then appending:"
   printf '\n    %s {\n        reverse_proxy kosync:8080\n    }\n\n' "$HOSTNAME_FQDN"
-  if confirm "Append this block and reload Caddy?"; then
+  if confirm "Append this block?"; then
     ssh "$SSH_TARGET" "cp $CADDYFILE $CADDYFILE.bak-\$(date +%Y%m%d%H%M%S)"
     printf '  %s✓%s Caddyfile backed up\n' "$GREEN" "$RESET"
     ssh "$SSH_TARGET" "printf '\n%s {\n    reverse_proxy kosync:8080\n}\n' '$HOSTNAME_FQDN' >> $CADDYFILE"
     printf '  %s✓%s block appended\n' "$GREEN" "$RESET"
-    say "Reloading (graceful — no downtime for n8n or ai-hub):"
-    if ssh "$SSH_TARGET" "docker exec caddy caddy reload --config $CADDYFILE 2>&1" | sed 's/^/    /'; then
-      printf '  %s✓%s Caddy reloaded; it will now request a certificate\n' "$GREEN" "$RESET"
-    else
-      warn "Reload failed. Caddy keeps serving the OLD config, so n8n and"
-      note "ai-hub are unaffected. Check the block, or restore the backup:"
-      note "  ssh $SSH_TARGET ls $CADDYFILE.bak-*"
-    fi
   else
-    warn "Skipped."; SKIPPED+=("add the Caddy block and reload")
+    warn "Skipped."; SKIPPED+=("add the Caddy block")
   fi
+fi
+printf '\n'
+# Always reload: it is graceful and idempotent, and the running config is a
+# different thing from the file on disk. CADDYFILE_IN_CONTAINER, not
+# CADDYFILE: the file is bind-mounted, so the host path does not exist inside
+# the container and `caddy reload` would fail to find it. Bare `caddy reload`
+# is wrong too — the image's WORKDIR is /srv, which holds no Caddyfile.
+say "Reloading Caddy (graceful — no downtime for n8n or ai-hub):"
+reload_out=$(ssh "$SSH_TARGET" "docker exec caddy caddy reload --config $CADDYFILE_IN_CONTAINER" 2>&1) && reload_rc=0 || reload_rc=$?
+[[ -n "$reload_out" ]] && sed 's/^/    /' <<<"$reload_out"
+if (( reload_rc == 0 )); then
+  printf '  %s✓%s reload accepted\n' "$GREEN" "$RESET"
+else
+  warn "Reload FAILED (exit $reload_rc). Caddy keeps serving its previous"
+  note "config, so n8n and ai-hub are unaffected — but kosync is not routed."
+  note "Backups: ssh $SSH_TARGET ls $CADDYFILE.bak-*"
+  SKIPPED+=("Caddy reload failed — kosync is not routed yet")
+fi
+printf '\n'
+# The check that matters, and the one whose absence hid the bug above: is the
+# hostname in the config Caddy is actually RUNNING, not merely in the file?
+say "Confirming $HOSTNAME_FQDN is in Caddy's running config (admin API):"
+if ssh "$SSH_TARGET" "docker exec caddy curl -sf localhost:2019/config/ | grep -q '$HOSTNAME_FQDN'" 2>/dev/null; then
+  printf '  %s✓%s present in the running config — a certificate will be requested now\n' "$GREEN" "$RESET"
+else
+  warn "NOT in the running config. This is the state that looks like a broken"
+  note "certificate from outside: Caddy aborts the TLS handshake for an SNI it"
+  note "does not serve, so you get 'no peer certificate' rather than a 502."
+  note "Check the block's syntax, then reload again:"
+  note "  ssh $SSH_TARGET docker exec caddy caddy validate --config $CADDYFILE_IN_CONTAINER"
 fi
 pause "Press Enter to verify."
 
