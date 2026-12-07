@@ -478,3 +478,11 @@ $RECYCLE.BIN/
 
 # LiteDB data directory
 data/
+# Environment files. Never tracked: the deploy wizard captures a seeded
+# ADMIN_PASSWORD and an SSH target, and this repository is public. One of
+# these reached origin/main once (docs/deploy/.env, commit 268c783) and the
+# credentials in it had to be rotated. A comment telling people to keep
+# such a file outside the tree was not enough; this rule is.
+.env
+.env.*
+!.env.example
