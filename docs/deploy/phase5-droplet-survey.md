@@ -72,7 +72,9 @@ rather than harder:
 
 - **Adding kosync is a three-line block plus a DNS record.** The Caddyfile is
   bind-mounted (`./Caddyfile:/etc/caddy/Caddyfile`), so
-  `docker exec caddy caddy reload` applies it gracefully — no container
+  `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` applies it
+  gracefully — the container path, not `/opt/n8n/Caddyfile`, because the file
+  is bind-mounted and the host path does not exist inside the container — no
   restart and no downtime for n8n or ai-hub.
 - **Caddy proxies WebSocket upgrades transparently**, with no explicit
   `Upgrade`/`Connection` configuration and no default idle read/write timeout

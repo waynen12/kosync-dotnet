@@ -314,7 +314,8 @@ Not a task issue — nothing in the repo can do it. Order matters (decision 17):
 4. **`docker compose up -d`** and confirm healthy before anything routes to
    it.
 5. **Caddy block** into `/opt/n8n/Caddyfile`, then
-   `docker exec caddy caddy reload` — graceful, no downtime for n8n or
+   `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` — the
+   container path, not the host one — graceful, no downtime for n8n or
    ai-hub.
 6. **Verify**: certificate issued, portal loads over HTTPS, `http://` times
    out, log in as admin and replace the Provisional Password, then point one
