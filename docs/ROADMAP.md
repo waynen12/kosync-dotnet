@@ -1,10 +1,15 @@
 # Roadmap: Dashboard & Beyond
 
-Status: **Phases 0-3 implemented, code-reviewed, and merged to `main`**
-(issues [#2](https://github.com/waynen12/kosync-dotnet/issues/2)-[#44](https://github.com/waynen12/kosync-dotnet/issues/44),
-specs [#1](https://github.com/waynen12/kosync-dotnet/issues/1) and
-[#14](https://github.com/waynen12/kosync-dotnet/issues/14)). No open
-issues; 475 tests green. **Next is Phase 5 — deployment.**
+Status: **Phases 0-3 and 5 implemented, code-reviewed, and merged to
+`main`** (issues [#2](https://github.com/waynen12/kosync-dotnet/issues/2)-[#55](https://github.com/waynen12/kosync-dotnet/issues/55),
+specs [#1](https://github.com/waynen12/kosync-dotnet/issues/1),
+[#14](https://github.com/waynen12/kosync-dotnet/issues/14) and
+[#46](https://github.com/waynen12/kosync-dotnet/issues/46)). 522 tests
+green, and now running in CI.
+
+**It is deployed and in daily use.** `https://kosync.notrauto.org` went
+live 2026-12-06 with three Devices syncing through it over the internet —
+which was the goal the whole phase existed for. **Next is Phase 4 — AI.**
 
 A design pass after that merge reframed the project substantially: the
 dashboard is **not** a single-operator monitoring tool but a multi-tenant
@@ -325,20 +330,39 @@ Source is now decided (ADR 0007): KOReader's own opt-in metadata push.
   submitted straight past the confirmation.
 - Later, not now: fill metadata from an entered title or ISBN.
 
-### Phase 5 — Deployment to the droplet — in progress
+### Phase 5 — Deployment to the droplet — ✅ done (2026-12-06)
 
-Numbered after Phase 4 only because AI already had that number; this comes
-**first**. The goal is a version actually in daily use, on
+Numbered after Phase 4 only because AI already had that number; this came
+**first**. The goal was a version actually in daily use, on
 `kosync.notrauto.org`, that can take future feature updates without
-losing data.
+losing data. **The first half is true as of 2026-12-06** — it is live, with
+three Devices syncing through it. The second half is *built and tested* but
+cannot be proved until there is a second deploy; see "what is still
+unproven" below.
 
-This phase is an investigation before it is an implementation. Step 1 is
-done and step 2 is decided; what remains is building it. The findings are
-in [deploy/phase5-droplet-survey.md](deploy/phase5-droplet-survey.md) (the
-box) and [deploy/phase5-findings.md](deploy/phase5-findings.md) (the repo),
-and the data-safety rules every future deploy inherits are
-[ADR 0009](adr/0009-what-a-deploy-may-cost.md). Don't re-litigate the
+The record: [deploy/phase5-droplet-survey.md](deploy/phase5-droplet-survey.md)
+(the box), [deploy/phase5-findings.md](deploy/phase5-findings.md) (the
+repo), [deploy/phase5-spec.md](deploy/phase5-spec.md) (the nine tasks),
+[deploy/first-deploy.sh](deploy/first-deploy.sh) (the walkthrough, fixed
+after it failed twice) and [ADR 0009](adr/0009-what-a-deploy-may-cost.md)
+(the data-safety rules every future deploy inherits). Don't re-litigate the
 subdomain or the container — see "Deployment target" below.
+
+**What is still unproven, and will be until the next deploy.** Deploy one
+landed nine migrations on an empty database, so the fresh-install rule
+skipped both the pre-migration backup and the Destructive Migration gate.
+Neither has run in anger. The first deploy onto the live database is the
+first real test of either, and the thing to check then is that a file
+appears in `/opt/kosync/data/backups/`. An uneventful first deploy is not
+evidence (ADR 0009); `manual-testing.md` section F says so explicitly so
+this does not get forgotten.
+
+**The deploy failed twice before it worked, and the cause is worth
+remembering**: a Caddy block that was in the Caddyfile but never in the
+config Caddy was *running*. From outside that is indistinguishable from a
+broken certificate — Caddy aborts the TLS handshake for any hostname it
+does not serve. Diagnosis and the one-line way to tell it apart from an
+ACME problem are in `manual-testing.md` section F.
 
 **1. Survey the droplet before designing anything — ✅ done (2026-11-17).**
 The question was what could be reused rather than what to build, and the
