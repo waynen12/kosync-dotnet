@@ -118,25 +118,67 @@ whether a later push can trample a hand-typed title.
 
 ### F. The droplet deploy
 
-Nothing below has been checked anywhere but this repository; the droplet
-itself has not been stood up yet. **Deploy one proves none of this** — nine
-migrations land on an empty database, so the fresh-install rule
-(`DatabaseBackup`, `DestructiveMigrationGate`) skips both the backup and the
-gate on it, the same way it already does for `run-local.sh --fresh` above.
-**Deploy two, onto a database that already holds real history, is the first
-deploy that actually exercises either mechanism** — an uneventful first
-deploy is not evidence that either one works (ADR 0009).
+**Deployed 2026-12-06** to `https://kosync.notrauto.org`, on the third
+attempt — the first two failed, and how they failed is worth keeping below.
 
-- [ ] `http://kosync.notrauto.org` **times out** rather than redirecting to
+**Deploy one proves almost none of the data safety** — nine migrations land
+on an empty database, so the fresh-install rule (`DatabaseBackup`,
+`DestructiveMigrationGate`) skips both the backup and the gate on it, the
+same way it already does for `run-local.sh --fresh` above. **Deploy two,
+onto a database that already holds real history, is the first deploy that
+actually exercises either mechanism** — an uneventful first deploy is not
+evidence that either one works (ADR 0009).
+
+- [x] **Certificate issued over TLS-ALPN-01** with port 80 firewalled shut,
+      exactly as the survey predicted: `CN=kosync.notrauto.org`, Let's
+      Encrypt `YE1`, issued within seconds of Caddy loading the block. No
+      firewall change was needed and the HTTP-01 challenge was never usable
+- [x] `http://kosync.notrauto.org` **times out** rather than redirecting to
       `https://` — port 80 is firewalled shut at the host, so Caddy never
       gets a request to redirect (README, "reverse proxy"). This is the fact
       that makes a wrong `Portal__BaseUrl` silent: left as `http://`, it
       would not show up as a redirect loop or a certificate error, only as
-      a sync refusal naming an address that hangs rather than loads.
+      a sync refusal naming an address that hangs rather than loads
+- [x] **Portal serves over HTTPS** — `/login` answers 200 with a trusted
+      certificate
+- [x] **Forced first-login change** on the seeded admin (ADR 0006), then a
+      second User created through the Users page and signed in
+- [x] **Three Devices sync over the internet** — pushed and pulled progress
+      across all three. This is the whole point of the tool, now true from
+      outside the house
 - [ ] After the **second** deploy — the first that lands on a non-empty
       database with a migration pending — a new file appears in
       `<data>/backups/`, named for the UTC instant and the migration it
-      precedes.
+      precedes. **This is the only item here that still proves nothing has
+      been tested**, and it cannot be checked until there is a reason to
+      deploy again
+
+#### What went wrong the first two times, and why it looked like TLS
+
+Both attempts ended with `https://kosync.notrauto.org` refusing the TLS
+handshake: `tlsv1 alert internal error`, `no peer certificate available`.
+That reads as a certificate or ACME problem and is not one.
+
+**Caddy aborts the handshake for any SNI it does not serve**, so a hostname
+whose block never reached the running config is indistinguishable from a
+hostname that was never configured at all. The one-line way to tell: probe a
+deliberately nonexistent hostname on the same IP and compare. Identical
+behaviour means routing, not ACME.
+
+```
+echo | openssl s_client -connect <ip>:443 -servername nosuchhost.notrauto.org 2>&1 \
+  | grep -i "peer certificate"
+```
+
+The cause was three bugs in `first-deploy.sh`, all since fixed: the reload
+named the Caddyfile's **host** path rather than its path inside the
+container, the reload's failure was masked because its exit status was read
+from a pipeline ending in `sed`, and appending the block and reloading
+shared one conditional, so the second run saw the block already in the file
+and skipped the reload that had never succeeded. The script now reloads
+unconditionally and verifies the hostname against Caddy's admin API, which
+is the check whose absence hid all three — **the config on disk and the
+config Caddy is running are different things.**
 
 ---
 
