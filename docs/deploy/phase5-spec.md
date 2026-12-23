@@ -46,7 +46,7 @@ ADR 0009; the deployment-shape items are in the survey.
 | 12 | `ForwardedHeadersOptions` gets a **config-bound `KnownNetworks`, default empty** — empty meaning "rewrite nothing", which is exactly today's behaviour |
 | 13 | Image is **`v2.0.0` on a public ghcr package**, pulled on the droplet. Major bump because the portal redesign breaks against the `v1.x` this forked from |
 | 14 | CI runs `dotnet test` on `pull_request` and `push` to `main`, **with branch protection requiring it** |
-| 15 | `mem_limit: 512m`, `restart: on-failure:3`, and a `wget`-based healthcheck (confirmed present in the alpine runtime image; `curl` is not) |
+| 15 | `mem_limit: 512m`, `restart: on-failure:3`, and a `wget`-based healthcheck (confirmed present in the alpine runtime image; `curl` is not). **Amended 2026-12-23** — `restart` is `unless-stopped`; see "Amended, 2026-12-23" below |
 | 16 | `GLOSSARY.md` gains exactly one term: **Destructive Migration** |
 | 17 | First deploy order: **DNS record → container up → Caddy block + reload** |
 | 18 | A **strong `ADMIN_PASSWORD`** is set before the first `up` |
@@ -249,7 +249,9 @@ to carry.
   `n8n_demo` network as **external**, **no published host port** (on this box
   a published port is public — the DO firewall allows 22, 443 and 3000 only,
   and Caddy reaches the container by name), the data bind mount,
-  `mem_limit: 512m`, `restart: on-failure:3`, and the `wget` healthcheck.
+  `mem_limit: 512m`, `restart: on-failure:3` (**amended 2026-12-23** to
+  `unless-stopped`; see "Amended, 2026-12-23" below), and the `wget`
+  healthcheck.
 - Every setting from the roadmap's per-environment table, with
   **`Portal__BaseUrl=https://kosync.notrauto.org`** — `https`, because port
   80 is firewalled shut so `http://` times out rather than redirecting, and
@@ -337,3 +339,34 @@ Not a task issue — nothing in the repo can do it. Order matters (decision 17):
   was retired because the box serves one reader against a 300-second
   credential cache; it would return if this ever stopped being
   single-reader.
+
+## Amended, 2026-12-23
+
+Decision 15 and task 8's `restart: on-failure:3` do not stand. A security
+update rebooted the droplet on 2026-12-07; Caddy and n8n, both on
+`unless-stopped`, came back, and kosync did not (issue #60). The reasoning
+that chose `on-failure:3` over `unless-stopped` — written into the
+compose comment at the time — was this:
+
+> A gate exit (`Constants.Migrations.Destructive`, ADR 0009) is deliberate
+> and must not loop forever; `unless-stopped` would do exactly that.
+
+**That premise was wrong.** `on-failure` is documented to restart only "if
+the exit code indicates an error"; a clean shutdown, which is what a host
+reboot asks every container to do first, stops the container with exit 0,
+and nothing brings it back. `unless-stopped` restarts "if it exits or if the
+daemon restarts, but not if you stopped the container yourself" — which is
+why Caddy and n8n survived and kosync did not.
+
+The loop concern itself was also already solved by the runtime and not
+noticed: Docker backs off the restart delay exponentially, doubling from
+100ms, so a repeatedly-failing gate exit under `unless-stopped` settles into
+minute-scale retries — visible as `Restarting (N)` in `docker ps` — rather
+than hammering the host. The trade cost reboot survival to buy nothing.
+
+`docs/deploy/phase5-droplet-survey.md`, "Findings that are not kosync's to
+fix", item 3, had already named this failure mode (`Live Restore` disabled,
+so a daemon restart bounces every container) before it happened.
+
+`restart: unless-stopped` as of this amendment — in both decision 15 and
+task 8 above, and in `docs/deploy/docker-compose.yml`.

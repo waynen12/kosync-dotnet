@@ -26,11 +26,17 @@ services:
     # the host's OOM killer nothing to choose between this and Postgres over
     # on a 1.9 GiB box.
     mem_limit: 512m
-    # A gate exit (Constants.Migrations.Destructive, ADR 0009) is deliberate
-    # and must not loop forever; `unless-stopped` would do exactly that. On
-    # three failures the crash loop stays visible instead of hiding behind
-    # an endless restart.
-    restart: on-failure:3
+    # `unless-stopped`, not `on-failure:3` (issue #60, amends phase5-spec.md
+    # decision 15). `on-failure` only restarts on a non-zero exit, and the
+    # daemon does not apply it at startup - so a clean shutdown (a host
+    # reboot) left this container down while Caddy and n8n, both already on
+    # `unless-stopped`, came back. The gate exit this was guarding against
+    # (Constants.Migrations.Destructive, ADR 0009) does not loop forever
+    # under `unless-stopped` either: Docker backs off the restart delay
+    # exponentially from 100ms, so it settles into minute-scale retries
+    # visible as `Restarting (N)` in `docker ps` rather than hammering the
+    # host. A service visibly retrying beats one that is quietly absent.
+    restart: unless-stopped
     healthcheck:
       # curl is not in the alpine runtime image; wget is - confirmed against
       # the pinned base image in phase5-droplet-survey.md.
