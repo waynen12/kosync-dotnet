@@ -142,6 +142,51 @@ public class DesignSystemTests
             "at the same specificity as `.hub-table th`.");
     }
 
+    // Issue #62: .hub-shell-main has no width cap, so on an ultrawide
+    // viewport table-layout: auto's algorithm was sharing the surplus width
+    // across every unconstrained column instead of just the Name column -
+    // scattering Documents/Progress/LastSynced/Flags away from the Name they
+    // describe. The fix pins every column but the first to its own content
+    // width, which is invisible to every other test here: they only check
+    // tokens and class presence, not which column a browser decides to grow.
+    [Fact]
+    public void AppCss_PinsEveryTableColumnButTheFirstToItsContentWidth()
+    {
+        var css = StaticAssets.ReadAppCssWithoutComments();
+
+        var winner = Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}")
+            .FirstOrDefault(rule =>
+                Regex.IsMatch(rule.Groups[1].Value, @"\.hub-table\s+t[hd]:not\(:first-child\)") &&
+                Regex.IsMatch(rule.Groups[2].Value, @"width:\s*1%"));
+
+        Assert.True(winner is not null,
+            "app.css has no `.hub-table th/td:not(:first-child)` rule setting width: 1%, " +
+            "so an ultrawide viewport's surplus width would scatter across every column again.");
+    }
+
+    // Issue #62's own fix, applied unmodified: a `.hub-table-badges` cell
+    // (Users' Status, the drill-ins' Flags) can hold two badges, and a
+    // flex-wrap container's own minimum content width is only its widest
+    // single child. Pinning that column to width: 1% like every other one
+    // shrank it to that minimum and stacked the two badges that fit on one
+    // line before the column-width fix - caught by hand against a live page
+    // during review, not by any test, which is what this guards.
+    [Fact]
+    public void AppCss_GivesBadgeCellsRoomForTwoBadgesOnOneLine()
+    {
+        var css = StaticAssets.ReadAppCssWithoutComments();
+
+        var winner = Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}")
+            .FirstOrDefault(rule =>
+                Regex.IsMatch(rule.Groups[1].Value, @"\.hub-table\s+td:has\(\.hub-table-badges\)") &&
+                Regex.IsMatch(rule.Groups[2].Value, @"min-width:"));
+
+        Assert.True(winner is not null,
+            "app.css has no `.hub-table td:has(.hub-table-badges)` rule setting a min-width, " +
+            "so the width: 1% column-width fix (issue #62) would stack Active + Provisional " +
+            "password, or Split + Merge suggestion, onto two lines again.");
+    }
+
     [Fact]
     public void AppCss_GivesEveryAutoMarginContainerAFullWidth()
     {

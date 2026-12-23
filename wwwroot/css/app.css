@@ -835,6 +835,46 @@ a {
 }
 .hub-table-progress { display: flex; align-items: center; gap: 8px; }
 
+/* Issue #62: .hub-shell-main has no width cap, by design - the container is
+   meant to keep stretching (unlike .hub-main's --hub-maxw in section 4).
+   Without this rule, table-layout: auto's algorithm shares a wide viewport's
+   surplus width across every column that has no explicit width - Name
+   included - which is what scattered Documents/Progress/LastSynced/Flags
+   away from the Name they describe on an ultrawide display. Pinning every
+   column but the first to its own content width leaves exactly one column
+   free to take the surplus: Name, which already wants to grow for a long
+   title. This is "constrain the columns" (option 3), not a cap on the
+   container or the table - those were the other two options, and both
+   waste width a wide display actually has. */
+.hub-table th:not(:first-child),
+.hub-table td:not(:first-child) {
+    width: 1%;
+    white-space: nowrap;
+}
+
+/* The exception: a `.hub-table-badges` cell (Users' Status, the drill-ins'
+   Flags) can hold two badges - Active + Provisional password, Split +
+   Merge suggestion - and a flex-wrap container's own minimum content width
+   is only its widest single child, wrap being exactly what lets the others
+   go somewhere. Pin that column to width: 1% like every other one and the
+   table-layout algorithm sizes it to that minimum instead of the pair's
+   combined width, stacking two badges that fit comfortably on one line
+   before this rule existed.
+
+   `width: auto` alone does not undo it: auto table layout's extra-space
+   step is UA-defined once more than one column is unconstrained, and
+   Chromium hands the surplus to the first one (Name) and none to this one,
+   leaving it at its bare minimum regardless. A min-width is not subject to
+   that step - it is a floor the column cannot shrink below - and 16rem
+   comfortably fits "Provisional password" plus "Active" or "Split" plus
+   "Merge suggestion" on one line, with room to spare for Name on an
+   ultrawide screen. */
+.hub-table td:has(.hub-table-badges) {
+    width: auto;
+    min-width: 16rem;
+    white-space: normal;
+}
+
 /* The name cell's link fills the cell, so the row reads as clickable without
    the script a whole-row click target would need (Dashboard.razor). */
 .hub-table-link {
