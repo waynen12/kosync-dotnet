@@ -117,6 +117,31 @@ public class DesignSystemTests
         Assert.Contains("--hub-gutter:", breakpoint.Groups[1].Value);
     }
 
+    // Issue #61: `.hub-table th` is a class-plus-element selector (0,1,1),
+    // which outranks the bare single-class `.hub-table-num`/`-actions`
+    // (0,1,0). That let the th rule's `text-align: left` win on the header
+    // while the td's lack of any text-align let the class apply normally on
+    // the cell - header and value drifting apart, invisible to every other
+    // test here because they only read tokens and class presence, not which
+    // rule wins the cascade. Matching the th rule's own specificity is the
+    // fix, so this asserts the compound selector a regression would delete.
+    [Theory]
+    [InlineData("hub-table-num")]
+    [InlineData("hub-table-actions")]
+    public void AppCss_RightAlignsTableHeadersAtEqualSpecificityToTheirCells(string className)
+    {
+        var css = StaticAssets.ReadAppCssWithoutComments();
+
+        var winner = Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}")
+            .FirstOrDefault(rule =>
+                Regex.IsMatch(rule.Groups[1].Value, $@"\.hub-table\s+th\.{Regex.Escape(className)}(?![\w-])") &&
+                Regex.IsMatch(rule.Groups[2].Value, @"text-align:\s*right"));
+
+        Assert.True(winner is not null,
+            $"app.css has no `.hub-table th.{className}` rule setting text-align: right " +
+            "at the same specificity as `.hub-table th`.");
+    }
+
     [Fact]
     public void AppCss_GivesEveryAutoMarginContainerAFullWidth()
     {

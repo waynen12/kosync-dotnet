@@ -824,6 +824,15 @@ a {
 .hub-table-name { font-weight: 500; }
 .hub-table-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hub-table-actions { text-align: right; white-space: nowrap; }
+
+/* .hub-table th (0,1,1) outranks the single class above (0,1,0), so a bare
+   `.hub-table-num`/`.hub-table-actions` wins on <td> but loses on <th>,
+   leaving the header left-aligned over a right-aligned column (issue #61).
+   The compound selector matches the th rule's specificity to win instead. */
+.hub-table th.hub-table-num,
+.hub-table th.hub-table-actions {
+    text-align: right;
+}
 .hub-table-progress { display: flex; align-items: center; gap: 8px; }
 
 /* The name cell's link fills the cell, so the row reads as clickable without
