@@ -101,6 +101,11 @@ whether a later push can trample a hand-typed title.
       history, a reset and a regression in it
 - [ ] **390px, 768px, 1440px**: no horizontal scrolling, and content fills the
       width rather than sitting in a narrow centred column
+- [ ] **An ultrawide display (e.g. 5120px)**: on the dashboard, Users, and
+      both drill-in pages, the table does not stretch every column apart -
+      only the Name/Document column should pick up the surplus width, and a
+      Status or Flags cell holding two badges still sits on one line
+      ([#62](https://github.com/waynen12/kosync-dotnet/issues/62))
 - [ ] **Theme toggle** survives navigation between pages
 - [ ] Switching Devices/Books is a **navigation** — the back button works, and
       it is not a round trip (ADR 0003)
