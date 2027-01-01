@@ -493,8 +493,8 @@ pause "Press Enter."
 stage "Check by hand"
 open_url "https://$HOSTNAME_FQDN/login"
 step "Sign in; Users, Books and Devices look as you left them."
-step "Table headers line up with their columns (#61)."
-step "On a wide window the tables do not stretch apart (#62)."
+step "Check what this release changed; the commits are listed below."
+git -C "$REPO_DIR" log --oneline --no-merges "$OLD_TAG..$SHA" 2>/dev/null | sed 's/^/      /' || true
 step "Push progress from one device and see it appear."
 printf '\n'
 confirm "All good?" || SKIPPED+=("manual checks did not all pass")
