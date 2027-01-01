@@ -113,3 +113,25 @@ published.
 **Nothing here is verified until that first deploy runs.** `docker compose
 config` validating and a reviewer being able to follow this file are as far
 as a repo change can go.
+
+## Updating a running deploy
+
+For every deploy after the first, once the change is merged to `main`:
+
+```
+./docs/deploy/redeploy.sh
+```
+
+[redeploy.sh](redeploy.sh) tags `origin/main` as the next patch version
+(override with `IMAGE_TAG`), waits for the image, then changes only the
+`image:` and `restart:` lines of the droplet's compose file. It never copies
+this repo's compose file over it, because that would replace the real admin
+password and subnet with placeholders. Any other compose change has to be
+applied by hand; the script prints it.
+
+It asks before tagging, pushing, restarting the container and rebooting the
+droplet. The reboot takes down everything on the box, not only kosync.
+
+It confirms that rows present before the deploy are still there. That is not a
+test of the pre-migration backup or the Destructive Migration gate, which run
+only when a migration is pending (ADR 0009).
