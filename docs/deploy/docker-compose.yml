@@ -13,7 +13,7 @@
 services:
   kosync:
     container_name: kosync
-    image: ghcr.io/waynen12/kosync-dotnet:v2.0.0
+    image: ghcr.io/waynen12/kosync-dotnet:v2.0.1
     networks:
       - n8n_demo
     # A bind mount, not a named volume: it is what survives

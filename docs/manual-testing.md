@@ -65,57 +65,57 @@ left is how the regression *reads* in the portal, which only an eye can judge.
 Arriving and curation works (above). What is left is the absent case and
 whether a later push can trample a hand-typed title.
 
-- [ ] Book 1 still has **no observed title**, so it should be showing the
+- [x] Book 1 still has **no observed title**, so it should be showing the
       **hint** telling you to switch the setting on for that device — the one
       thing stopping the feature looking broken rather than off
-- [ ] Push again to a Book you have **curated**, from a device that sends
+- [x] Push again to a Book you have **curated**, from a device that sends
       metadata. The hand-typed title must survive it (ADR 0007)
 
 ### C. Split Books, merging, resets
 
-- [ ] Get the same book onto both devices with **different hashes** (convert
+- [x] Get the same book onto both devices with **different hashes** (convert
       one copy, or rename it if the device hashes by filename) → Split Book flag
-- [ ] A **merge suggestion** appears — needs title *and* author to match
+- [x] A **merge suggestion** appears — needs title *and* author to match
       exactly, so it depends on B
-- [ ] The merge takes **two presses**, and afterwards both Documents sit on one
+- [x] The merge takes **two presses**, and afterwards both Documents sit on one
       Book with the furthest-along progress winning
-- [ ] **Reset progress** on a Document, then push again — the push after a
+- [x] **Reset progress** on a Document, then push again — the push after a
       reset must **not** be flagged as a regression (#40)
-- [ ] Reset **twice** on the same Document. Both resets should appear in the
+- [x] Reset **twice** on the same Document. Both resets should appear in the
       history, and neither following push should be flagged
 
 ### D. More than one reader
 
-- [ ] A second User logs in and sees **only their own** Devices and Books
-- [ ] An **Administrator** cannot see another User's Books anywhere in the
+- [x] A second User logs in and sees **only their own** Devices and Books
+- [x] An **Administrator** cannot see another User's Books anywhere in the
       portal — tenancy is absolute (ADR 0004)
-- [ ] Users page: create, deactivate, reset a password, promote, demote
-- [ ] A created User gets a **Provisional Password** and cannot sync until they
+- [x] Users page: create, deactivate, reset a password, promote, demote
+- [x] A created User gets a **Provisional Password** and cannot sync until they
       have replaced it
-- [ ] Deleting **yourself** is refused, and so is removing the **last**
+- [x] Deleting **yourself** is refused, and so is removing the **last**
       Administrator
 
 ### E. The interface
 
-- [ ] Both detail pages at realistic density — several Documents, a long
+- [x] Both detail pages at realistic density — several Documents, a long
       history, a reset and a regression in it
-- [ ] **390px, 768px, 1440px**: no horizontal scrolling, and content fills the
+- [x] **390px, 768px, 1440px**: no horizontal scrolling, and content fills the
       width rather than sitting in a narrow centred column
-- [ ] **An ultrawide display (e.g. 5120px)**: on the dashboard, Users, and
+- [x] **An ultrawide display (e.g. 5120px)**: on the dashboard, Users, and
       both drill-in pages, the table does not stretch every column apart -
       only the Name/Document column should pick up the surplus width, and a
       Status or Flags cell holding two badges still sits on one line
       ([#62](https://github.com/waynen12/kosync-dotnet/issues/62))
-- [ ] **Theme toggle** survives navigation between pages
-- [ ] Switching Devices/Books is a **navigation** — the back button works, and
+- [x] **Theme toggle** survives navigation between pages
+- [x] Switching Devices/Books is a **navigation** — the back button works, and
       it is not a round trip (ADR 0003)
-- [ ] **Signing out** is one click in the nav with no page in between
+- [x] **Signing out** is one click in the nav with no page in between
       ([#43](https://github.com/waynen12/kosync-dotnet/issues/43)), and lands on `/login`. Hovering the button says what
       signing out does and does not touch — the one thing no test can check is
       whether that tooltip is where a worried User actually finds it
-- [ ] Signing out from `/change-password` works the same way, which is the
+- [x] Signing out from `/change-password` works the same way, which is the
       only copy of the control a Provisional-Password User can reach
-- [ ] Mistype the password in a device's **sync settings**. KOReader should
+- [x] Mistype the password in a device's **sync settings**. KOReader should
       show "Invalid credentials" and nothing suggesting the User does not
       exist ([#42](https://github.com/waynen12/kosync-dotnet/issues/42)) — the
       test pins the sentence, but only a device can show you where KOReader
@@ -157,6 +157,19 @@ evidence that either one works (ADR 0009).
       precedes. **This is the only item here that still proves nothing has
       been tested**, and it cannot be checked until there is a reason to
       deploy again
+
+#### Deploy two: v2.0.0 to v2.0.1
+
+Run with [redeploy.sh](deploy/redeploy.sh), shipping #60, #61 and #62. Every
+step completed, including the reboot.
+
+**Proven:** the container was replaced on a database holding real history,
+with every row that existed beforehand still there, and kosync came back
+healthy after a droplet reboot (#60).
+
+**Not proven:** the pre-migration backup and the Destructive Migration gate.
+No migration was pending, so neither ran. Both wait for a real schema change
+(#46).
 
 #### What went wrong the first two times, and why it looked like TLS
 

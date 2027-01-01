@@ -186,7 +186,8 @@ finish() {
 
 # Values land outside the repo: one of them is a real admin password, and a
 # .env in the working tree is one `git add -A` away from being published.
-ENV_FILE="${ENV_FILE:-$HOME/.kosync-first-deploy.env}"
+# Not "${ENV_FILE:-...}": the library has already defaulted it to ./.env.
+ENV_FILE="${KOSYNC_ENV_FILE:-$HOME/.kosync-first-deploy.env}"
 touch "$ENV_FILE"; chmod 600 "$ENV_FILE"
 
 REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
